@@ -1,0 +1,24 @@
+# Keil MDK-ARM build outputs & user GUI files
+*.axf
+*.bin
+*.build_log.htm
+*.crf
+*.d
+*.dep
+*.hex
+*.htm
+*.iex
+*.lnp
+*.lst
+*.map
+*.o
+*.obj
+*.plg
+*.sct.bak
+*.srec
+*.uvguix.*
+Listings/
+Objects/
+Boot/MDK-ARM/openblt_boot/
+Prog/MDK-ARM/openblt_prog/
+DebugConfig/
