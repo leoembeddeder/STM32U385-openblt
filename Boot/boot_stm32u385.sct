@@ -1,0 +1,20 @@
+; *************************************************************
+; *** OpenBLT Bootloader scatter file for STM32U385RGTxQ     ***
+; *** Flash: 0x08000000 - 0x0800FFFF (64 KB, pages 0..15)    ***
+; *** RAM:   256 KB (192 KB SRAM1 + 64 KB SRAM2)             ***
+; *************************************************************
+
+LR_IROM1 0x08000000 0x00010000  {
+  ER_IROM1 0x08000000 0x00010000  {
+   *.o (RESET, +First)
+   *(InRoot$$Sections)
+   .ANY (+RO)
+   .ANY (+XO)
+  }
+  RW_IRAM1 0x20000000 0x00030000  {
+   .ANY (+RW +ZI)
+  }
+  RW_IRAM2 0x20030000 0x00010000  {
+   .ANY (+RW +ZI)
+  }
+}
