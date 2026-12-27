@@ -9,7 +9,7 @@
 ****************************************************************************************/
 #include "boot.h"                                /* bootloader generic header          */
 #if (BOOT_COM_USB_ENABLE > 0)
-#include "usb.h"                                 /* USB bootloader driver              */
+#include "../usb.h"                                 /* USB bootloader driver              */
 #include "tusb.h"                                /* TinyUSB stack                      */
 #include "stm32u3xx_hal.h"                       /* STM32U3 CPU and HAL header         */
 
