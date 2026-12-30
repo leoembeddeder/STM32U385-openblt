@@ -69,10 +69,11 @@ static void SystemClock_Config(void)
 
   __HAL_FLASH_SET_LATENCY(FLASH_LATENCY_2);
 
-  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_MSIS;
+  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_MSIS | RCC_OSCILLATORTYPE_HSI48;
   RCC_OscInitStruct.MSISState      = RCC_MSI_ON;
   RCC_OscInitStruct.MSISSource     = RCC_MSI_RC0;
   RCC_OscInitStruct.MSISDiv        = RCC_MSI_DIV1;
+  RCC_OscInitStruct.HSI48State     = RCC_HSI48_ON;
   if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
   {
     Error_Handler();

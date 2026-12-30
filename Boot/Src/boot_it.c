@@ -5,6 +5,14 @@
 
 void NMI_Handler(void)
 {
+  /* Recover cleanly from double-bit ECC errors caused by interrupted flash writes. */
+  if ((FLASH->ECCDR & FLASH_ECCDR_ECCD) != 0U)
+  {
+    FLASH->ECCDR = FLASH_ECCDR_ECCD;
+    __DSB();
+    return;
+  }
+
   while (1) {}
 }
 

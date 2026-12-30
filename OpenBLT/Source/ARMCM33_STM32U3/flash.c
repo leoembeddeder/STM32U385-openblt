@@ -12,7 +12,18 @@
 #include <string.h>                              /* memcpy                             */
 #if !defined(OPENBLT_FLASH_HOST_TEST)
 #include "stm32u3xx_hal.h"                       /* STM32U3 CPU and HAL header         */
+#if (BOOT_COM_USB_ENABLE > 0)
+#include "../usb.h"
 #endif
+#endif
+
+static void FlashServiceBackground(void)
+{
+  CopService();
+#if !defined(OPENBLT_FLASH_HOST_TEST) && (BOOT_COM_USB_ENABLE > 0)
+  UsbPoll();
+#endif
+}
 
 
 /****************************************************************************************
@@ -499,7 +510,19 @@ static blt_bool FlashWriteBlock(tFlashBlockInfo *block)
     prog_addr = block->base_addr + (dword_cnt * FLASH_DOUBLEWORD_SIZE);
     /* Copy into an 8-byte aligned uint64_t buffer; STM32U3 HAL takes a RAM pointer. */
     memcpy(&dword_buf, &block->data[dword_cnt * FLASH_DOUBLEWORD_SIZE], FLASH_DOUBLEWORD_SIZE);
-    CopService();
+    if ((dword_cnt & 0x07U) == 0U)
+    {
+      FlashServiceBackground();
+    }
+    else
+    {
+      CopService();
+    }
+    /* Skip erased doublewords to preserve flash endurance and avoid redundant programming. */
+    if (dword_buf == UINT64_MAX)
+    {
+      continue;
+    }
     if (HAL_FLASH_Program(FLASH_TYPEPROGRAM_DOUBLEWORD, prog_addr,
                           (uint32_t)(uintptr_t)&dword_buf) != HAL_OK)
     {
@@ -590,17 +613,35 @@ static blt_bool FlashEraseSectors(blt_int8u first_sector_idx, blt_int8u last_sec
       break;
     }
 
-    if (FlashEmptyCheck(sectorBaseAddr, sectorSize) == BLT_FALSE)
+    /* Erase one 4 KB page at a time so USB polling and watchdog stay responsive. */
     {
-      memset(&eraseInitStruct, 0, sizeof(eraseInitStruct));
-      eraseInitStruct.TypeErase = FLASH_TYPEERASE_PAGES;
-      eraseInitStruct.Banks     = FlashGetBank(sectorBaseAddr);
-      eraseInitStruct.Page      = FlashGetPage(sectorBaseAddr);
-      eraseInitStruct.NbPages   = sectorSize / FLASH_PAGE_SIZE;
+      uint32_t num_pages = sectorSize / FLASH_PAGE_SIZE;
+      uint32_t first_page = FlashGetPage(sectorBaseAddr);
+      uint32_t bank = FlashGetBank(sectorBaseAddr);
+      uint32_t page_idx;
 
-      if (HAL_FLASHEx_Erase(&eraseInitStruct, &pageEraseError) != HAL_OK)
+      for (page_idx = 0U; page_idx < num_pages; page_idx++)
       {
-        result = BLT_FALSE;
+        blt_addr page_addr = sectorBaseAddr + (page_idx * FLASH_PAGE_SIZE);
+        FlashServiceBackground();
+
+        if (FlashEmptyCheck(page_addr, FLASH_PAGE_SIZE) == BLT_FALSE)
+        {
+          memset(&eraseInitStruct, 0, sizeof(eraseInitStruct));
+          eraseInitStruct.TypeErase = FLASH_TYPEERASE_PAGES;
+          eraseInitStruct.Banks     = bank;
+          eraseInitStruct.Page      = first_page + page_idx;
+          eraseInitStruct.NbPages   = 1U;
+
+          if (HAL_FLASHEx_Erase(&eraseInitStruct, &pageEraseError) != HAL_OK)
+          {
+            result = BLT_FALSE;
+            break;
+          }
+        }
+      }
+      if (result == BLT_FALSE)
+      {
         break;
       }
     }
@@ -657,11 +698,21 @@ static blt_bool FlashEmptyCheck(blt_addr base_addr, blt_int32u len)
 
   for (wordCnt = 0U; wordCnt < totalWords; wordCnt++)
   {
+    blt_int32u val;
     if ((wordCnt % 32U) == 0U)
     {
       CopService();
     }
-    if ((blt_int32u)FlashHostReadWord(base_addr + (wordCnt * 4U)) != 0xFFFFFFFFUL)
+    val = (blt_int32u)FlashHostReadWord(base_addr + (wordCnt * 4U));
+#if !defined(OPENBLT_FLASH_HOST_TEST)
+    if ((FLASH->ECCDR & FLASH_ECCDR_ECCD) != 0U)
+    {
+      FLASH->ECCDR = FLASH_ECCDR_ECCD;
+      __DSB();
+      return BLT_FALSE;
+    }
+#endif
+    if (val != 0xFFFFFFFFUL)
     {
       return BLT_FALSE;
     }
