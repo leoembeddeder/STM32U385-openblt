@@ -19,14 +19,29 @@
 /** \brief Enable USB_DRD_FS (PA11/PA12) WinUSB transport via TinyUSB. */
 #define BOOT_COM_USB_ENABLE              (1)
 
-/** \brief Enable USART1 (PA9/PA10, 115200 8N1) transport via onboard USB-C UART. */
-#define BOOT_COM_RS232_ENABLE            (1)
+/** \brief Enable XCP on Modbus RTU over USART1 (PA9/PA10, 115200 8N1, ST-LINK VCP).
+ *  To switch back to XCP on RS232, set BOOT_COM_MBRTU_ENABLE to (0) and
+ *  BOOT_COM_RS232_ENABLE to (1). Both cannot share USART1 simultaneously. */
+#define BOOT_COM_MBRTU_ENABLE            (1)
+#define BOOT_COM_MBRTU_BAUDRATE          (115200)
+#define BOOT_COM_MBRTU_STOPBITS          (1)
+#define BOOT_COM_MBRTU_PARITY            (0)
+#define BOOT_COM_MBRTU_CHANNEL_INDEX     (0)
+#define BOOT_COM_MBRTU_NODE_ID           (0x01)
+
+/** \brief XCP on RS232 over USART1 (PA9/PA10, 115200 8N1). Disabled by default
+ *  while Modbus RTU owns USART1. */
+#define BOOT_COM_RS232_ENABLE            (0)
 #define BOOT_COM_RS232_BAUDRATE          (115200)
 #define BOOT_COM_RS232_CHANNEL_INDEX     (0)
 
+#if (BOOT_COM_RS232_ENABLE > 0) && (BOOT_COM_MBRTU_ENABLE > 0) && \
+    (BOOT_COM_RS232_CHANNEL_INDEX == BOOT_COM_MBRTU_CHANNEL_INDEX)
+#error "BOOT_COM_RS232_ENABLE and BOOT_COM_MBRTU_ENABLE cannot share the same USART channel."
+#endif
+
 /** \brief Unused communication interfaces on this board. */
 #define BOOT_COM_CAN_ENABLE              (0)
-#define BOOT_COM_MBRTU_ENABLE            (0)
 #define BOOT_COM_NET_ENABLE              (0)
 
 /****************************************************************************************

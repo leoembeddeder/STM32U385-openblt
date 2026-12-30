@@ -19,8 +19,8 @@ Open `stm32u385_openblt.uvmpw` in Keil µVision to view both **completely indepe
 | :--- | :--- | :--- |
 | **System Clock** | MSIS RC0 | `96 MHz` SYSCLK/HCLK/PCLK1/PCLK2/PCLK3 (SMPS + EPOD Booster + VOS1) |
 | **LED2** | `PA5` | Active-high; Boot blinks **100 ms**, Prog blinks **500 ms** |
-| **USART1 (RS232)** | `PA9` (TX), `PA10` (RX) | `115200 8N1`, onboard USB-C UART; XCP `CONNECT` triggers bootloader re-entry from Prog |
-| **USB (`USB_DRD_FS`)** | `PA11` (DM), `PA12` (DP) | `48 MHz` (`ICLK / 2`), Full-Speed WinUSB (`VID 0x1D50` / `PID 0x60AC`) via TinyUSB (`OPT_MCU_STM32U3`) polling mode |
+| **USART1 (Modbus RTU default)** | `PA9` (TX), `PA10` (RX) | `115200 8N1`, Node ID `1`, function code `109`, onboard ST-LINK VCP / USB-C UART; toggle to XCP on RS232 in `Boot/blt_conf.h` & `Prog/Inc/prog_boot.h` |
+| **USB (`USB_DRD_FS`)** | `PA11` (DM), `PA12` (DP) | `48 MHz` (`HSI48` + CRS SOF sync), Full-Speed WinUSB (`VID 0x1D50` / `PID 0x60AC`) via TinyUSB (`OPT_MCU_STM32U3`) polling mode |
 
 ## Flash Memory Map
 
@@ -45,5 +45,5 @@ Open `stm32u385_openblt.uvmpw` in Keil µVision to view both **completely indepe
 3. Build **`openblt_prog`** to produce `Prog/MDK-ARM/openblt_prog/openblt_prog.srec`.
 4. Launch **`MicroBoot.exe`** (or `BootCommander.exe`):
    - **USB mode**: Select `OpenBLT USB` (`VID 0x1D50` / `PID 0x60AC`, WinUSB auto-binds on Windows via MS OS 2.0 descriptor).
-   - **RS232 mode**: Select the onboard USB-C COM port at `115200 8N1`.
+   - **Modbus RTU mode (default UART)**: Select `XCP on Modbus RTU`, onboard ST-LINK VCP / USB-C COM port, `115200 8N1`, Stopbits `1`, Parity `None`, Node ID `1`. (To switch back to `XCP on RS232`, set `BOOT_COM_MBRTU_ENABLE (0)` and `BOOT_COM_RS232_ENABLE (1)` in both `Boot/blt_conf.h` and `Prog/Inc/prog_boot.h`.)
 5. Upload `openblt_prog.srec`. After programming finishes and the OpenBLT checksum at `0x08010234` is verified, the bootloader jumps to `openblt_prog` (`LD2` blinks slow at `500 ms`).
