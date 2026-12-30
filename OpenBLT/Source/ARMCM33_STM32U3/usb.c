@@ -46,11 +46,23 @@ void UsbInit(void)
   __HAL_RCC_PWR_CLK_ENABLE();
   HAL_PWREx_EnableVddUSB();
 
-  /* Match STM32U385-openblt.ioc: ICLK = SYSCLK (96 MHz), USB1 = ICLK / 2 (48 MHz). */
+  RCC_CRSInitTypeDef crsInit = {0};
+
+  /* Use HSI48 (48 MHz) directly for USB1 and trim it via CRS synced to USB SOF
+   * to stay well inside the USB 2.0 FS +/-0.25% clock tolerance. */
   PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_ICLK | RCC_PERIPHCLK_USB1;
-  PeriphClkInit.IclkClockSelection   = RCC_ICLKCLKSOURCE_SYSCLK;
-  PeriphClkInit.Usb1ClockSelection   = RCC_USB1CLKSOURCE_ICLK_DIV2;
-  (void)HAL_RCCEx_PeriphCLKConfig(&PeriphClkInit);
+  PeriphClkInit.IclkClockSelection   = RCC_ICLKCLKSOURCE_HSI48;
+  PeriphClkInit.Usb1ClockSelection   = RCC_USB1CLKSOURCE_ICLK;
+  ASSERT_RT(HAL_RCCEx_PeriphCLKConfig(&PeriphClkInit) == HAL_OK);
+
+  __HAL_RCC_CRS_CLK_ENABLE();
+  crsInit.Prescaler             = RCC_CRS_SYNC_DIV1;
+  crsInit.Source                = RCC_CRS_SYNC_SOURCE_USB;
+  crsInit.Polarity              = RCC_CRS_SYNC_POLARITY_RISING;
+  crsInit.ReloadValue           = RCC_CRS_RELOADVALUE_DEFAULT;
+  crsInit.ErrorLimitValue       = RCC_CRS_ERRORLIMIT_DEFAULT;
+  crsInit.HSI48CalibrationValue = RCC_CRS_HSI48CALIBRATION_DEFAULT;
+  HAL_RCCEx_CRSConfig(&crsInit);
 
   /* Configure PA11 (USB_DM) and PA12 (USB_DP) as AF10_USB. */
   __HAL_RCC_GPIOA_CLK_ENABLE();
@@ -99,6 +111,7 @@ void UsbFree(void)
   __HAL_RCC_USB1_FORCE_RESET();
   __HAL_RCC_USB1_RELEASE_RESET();
   __HAL_RCC_USB1_CLK_DISABLE();
+  __HAL_RCC_CRS_CLK_DISABLE();
   HAL_NVIC_DisableIRQ(USB_FS_IRQn);
   HAL_GPIO_DeInit(GPIOA, GPIO_PIN_11 | GPIO_PIN_12);
   HAL_PWREx_DisableVddUSB();
@@ -108,17 +121,47 @@ void UsbFree(void)
 /************************************************************************************//**
 ** \brief     Transmits a packet over TinyUSB vendor class (WinUSB).
 ****************************************************************************************/
+void UsbPoll(void)
+{
+  UsbPoll();
+} /*** end of UsbPoll ***/
+
+
 void UsbTransmitPacket(blt_int8u *data, blt_int8u len)
 {
-  blt_int32u result;
+  blt_int32u deadline;
+  blt_int32u needed;
 
   ASSERT_RT(len <= BOOT_COM_USB_TX_MAX_DATA);
 
-  result = tud_vendor_write(&len, 1U);
-  ASSERT_RT(result == 1U);
-  result = tud_vendor_write(data, len);
-  ASSERT_RT(result == len);
+  needed = (blt_int32u)len + 1U;
+  deadline = TimerGet() + 200U;
+
+  /* Wait for space in the TinyUSB TX FIFO while pumping polling-mode USB events. */
+  while ((tud_mounted() == true) && (tud_vendor_write_available() < needed))
+  {
+    UsbPoll();
+    CopService();
+    if ((blt_int32s)(TimerGet() - deadline) >= 0)
+    {
+      return;
+    }
+  }
+
+  if (tud_mounted() == false)
+  {
+    return;
+  }
+
+  if (tud_vendor_write_available() < needed)
+  {
+    return;
+  }
+
+  (void)tud_vendor_write(&len, 1U);
+  (void)tud_vendor_write(data, len);
   (void)tud_vendor_flush();
+  UsbPoll();
 } /*** end of UsbTransmitPacket ***/
 
 
