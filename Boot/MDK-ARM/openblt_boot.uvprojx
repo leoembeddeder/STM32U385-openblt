@@ -592,6 +592,11 @@
               <FilePath>..\..\OpenBLT\Source\ARMCM33_STM32U3\rs232.c</FilePath>
             </File>
             <File>
+              <FileName>mbrtu.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\OpenBLT\Source\ARMCM33_STM32U3\mbrtu.c</FilePath>
+            </File>
+            <File>
               <FileName>timer.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\OpenBLT\Source\ARMCM33_STM32U3\timer.c</FilePath>

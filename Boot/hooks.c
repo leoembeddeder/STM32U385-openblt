@@ -71,3 +71,12 @@ void UsbLeaveLowPowerModeHook(void)
 {
 }
 #endif
+
+#if (BOOT_COM_MBRTU_ENABLE > 0)
+void MbRtuDriverOutputControlHook(blt_bool enable)
+{
+  /* Full-duplex ST-LINK VCP / USB-C UART (USART1) requires no RS485 DE/nRE pin.
+   * Toggle a transceiver DE/nRE GPIO here if using half-duplex RS485. */
+  (void)enable;
+}
+#endif
